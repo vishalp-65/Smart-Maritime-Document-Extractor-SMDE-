@@ -1,0 +1,36 @@
+import "reflect-metadata";
+import express from "express";
+import { initDatabase } from "./db/dataSource";
+import { startWorker } from "./services/queue";
+import { processJob } from "./services/worker";
+import router from "./routes";
+import { errorHandler } from "./middleware/errorHandler";
+import { requestLogger } from "./middleware/requestLogger";
+import { connectionPreflight } from "./services/llm/providers/ConnectionPreflight";
+import { logger } from "./config/logger";
+
+const app = express();
+
+// Middleware
+app.use(requestLogger);
+app.use(express.json({ limit: "1mb" }));
+app.use(express.urlencoded({ extended: true }));
+
+// Routes
+app.use(router);
+
+// Global error handler
+app.use(errorHandler);
+
+// Bootstrap: initialise DB then start queue worker
+export async function bootstrap(): Promise<void> {
+  await initDatabase();
+  // Warm up connections for LLM providers
+  connectionPreflight.initialize().catch((err: unknown) => {
+    logger.warn("[app] Preflight warning:", (err as Error).message);
+  });
+  startWorker(processJob);
+  logger.info("[app] Database connected and queue worker started");
+}
+
+export default app;
