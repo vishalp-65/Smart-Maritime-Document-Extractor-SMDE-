@@ -17,7 +17,7 @@ export async function validateSession(
     req: Request,
     res: Response,
 ): Promise<void> {
-    const { sessionId } = req.params;
+    const { sessionId } = req.params as { sessionId: string };
 
     const session = await findSession(sessionId);
     if (!session) {

@@ -53,13 +53,15 @@ export async function initDatabase(retries = 5, delayMs = 1000): Promise<void> {
 
     for (let attempt = 1; attempt <= retries; attempt++) {
         try {
-            logger.debug(`[db] Initializing connection (attempt ${attempt})...`);
+            logger.debug(
+                `[db] Initializing connection (attempt ${attempt})...`,
+            );
             await AppDataSource.initialize();
-            
+
             // Explicit synchronisation ensures it runs after connection setup
             // is fully established, preventing concurrent initialization queries.
             await AppDataSource.synchronize();
-            
+
             logger.info(`[db] Connected to PostgreSQL (attempt ${attempt})`);
             isInitializing = false;
             return;

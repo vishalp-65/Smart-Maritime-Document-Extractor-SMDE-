@@ -3,7 +3,7 @@ import express from "express";
 import { initDatabase } from "./db/dataSource";
 import { startWorker } from "./services/queue";
 import { processJob } from "./services/worker";
-import router from "./routes";
+import router from "./routes/routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { requestLogger } from "./middleware/requestLogger";
 import { connectionPreflight } from "./services/llm/providers/ConnectionPreflight";
@@ -24,13 +24,13 @@ app.use(errorHandler);
 
 // Bootstrap: initialise DB then start queue worker
 export async function bootstrap(): Promise<void> {
-  await initDatabase();
-  // Warm up connections for LLM providers
-  connectionPreflight.initialize().catch((err: unknown) => {
-    logger.warn("[app] Preflight warning:", (err as Error).message);
-  });
-  startWorker(processJob);
-  logger.info("[app] Database connected and queue worker started");
+    await initDatabase();
+    // Warm up connections for LLM providers
+    connectionPreflight.initialize().catch((err: unknown) => {
+        logger.warn("[app] Preflight warning:", (err as Error).message);
+    });
+    startWorker(processJob);
+    logger.info("[app] Database connected and queue worker started");
 }
 
 export default app;

@@ -42,9 +42,7 @@ export function parseJsonFromLLMResponse(raw: string): unknown | null {
  * Second LLM call asking for a clean JSON repair.
  * Returns null on any failure; never throws.
  */
-async function repairJson(
-    raw: string,
-): Promise<unknown | null> {
+async function repairJson(raw: string): Promise<unknown | null> {
     try {
         const response = await callCompletion([
             {
@@ -69,7 +67,7 @@ async function callCompletion(
     opts: { signal?: AbortSignal } = {},
 ): Promise<string> {
     logger.debug(`[LLM] Using OpenRouterProvider for ${config.LLM_MODEL}`);
-    
+
     return openRouterProvider.generateSync(messages, config.LLM_MODEL, {
         abortSignal: opts.signal,
     });
@@ -181,9 +179,17 @@ export const LLMService = {
             }
 
             const confidence = parsed?.detection?.confidence ?? null;
-            logger.info(`[LLM] Extraction success: confidence=${confidence} repaired=${repaired}`);
+            logger.info(
+                `[LLM] Extraction success: confidence=${confidence} repaired=${repaired}`,
+            );
 
-            return { parsed, rawResponse, confidence, repaired, timedOut: false };
+            return {
+                parsed,
+                rawResponse,
+                confidence,
+                repaired,
+                timedOut: false,
+            };
         } catch (err: unknown) {
             clearTimeout(timeoutId);
 
@@ -191,7 +197,10 @@ export const LLMService = {
                 err instanceof Error &&
                 (err.name === "AbortError" || err.message.includes("abort"));
 
-            logger.error(`[LLM] Extraction failure: timedOut=${isAbort}`, err instanceof Error ? err.stack : err);
+            logger.error(
+                `[LLM] Extraction failure: timedOut=${isAbort}`,
+                err instanceof Error ? err.stack : err,
+            );
 
             return {
                 parsed: null,

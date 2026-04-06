@@ -7,7 +7,7 @@ import type { JobStatusResponse } from "../types";
 const ESTIMATED_PROCESSING_MS = 6000;
 
 export async function getJob(req: Request, res: Response): Promise<void> {
-    const { jobId } = req.params;
+    const { jobId } = req.params as { jobId: string };
 
     const job = await findJobById(jobId);
     if (!job) {
@@ -51,7 +51,7 @@ export async function getJob(req: Request, res: Response): Promise<void> {
 
     // QUEUED
     if (job.status === "QUEUED") {
-        const position = await countQueuedBefore(jobId);
+        const position = await countQueuedBefore(job.id);
         const body: JobStatusResponse = {
             jobId: job.id,
             status: "QUEUED",

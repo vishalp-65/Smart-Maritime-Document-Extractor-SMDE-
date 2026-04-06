@@ -72,7 +72,7 @@ function deriveHolderProfile(extractions: Extraction[]): HolderProfile | null {
 }
 
 export async function getReport(req: Request, res: Response): Promise<void> {
-    const { sessionId } = req.params;
+    const { sessionId } = req.params as { sessionId: string };
 
     const session = await findSession(sessionId);
     if (!session) {

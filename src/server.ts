@@ -5,7 +5,9 @@ import { logger } from "./config/logger";
 const server = bootstrap()
     .then(() => {
         const s = app.listen(config.PORT, () => {
-            logger.info(`[server] SMDE v${config.APP_VERSION} listening on port ${config.PORT}`);
+            logger.info(
+                `[server] SMDE v${config.APP_VERSION} listening on port ${config.PORT}`,
+            );
         });
 
         // Graceful shutdown
@@ -16,7 +18,7 @@ const server = bootstrap()
                 try {
                     const { stopWorker } = await import("./services/queue");
                     stopWorker();
-                    
+
                     const { AppDataSource } = await import("./db/dataSource");
                     if (AppDataSource.isInitialized) {
                         await AppDataSource.destroy();
@@ -27,7 +29,7 @@ const server = bootstrap()
                 }
                 process.exit(0);
             });
-            
+
             // Force exit after 10s
             setTimeout(() => {
                 logger.warn("[server] Forced exit");
@@ -37,7 +39,7 @@ const server = bootstrap()
 
         process.on("SIGINT", shutdown);
         process.on("SIGTERM", shutdown);
-        
+
         return s;
     })
     .catch((err: unknown) => {
