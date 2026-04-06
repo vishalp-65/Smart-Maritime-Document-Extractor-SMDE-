@@ -1,10 +1,7 @@
 import "dotenv/config";
 
 export interface Config {
-    LLM_PROVIDER: string;
     LLM_MODEL: string;
-    LLM_API_KEY: string;
-
     DATABASE_URL: string;
     DATABASE_SSL: boolean;
     NODE_ENV: string;
@@ -50,8 +47,6 @@ function getEnvBool(name: string, defaultValue: boolean): boolean {
 }
 
 export const config: Config = {
-    LLM_API_KEY: requireEnv("LLM_API_KEY"),
-    LLM_PROVIDER: getEnvString("LLM_PROVIDER", "openrouter"),
     LLM_MODEL: getEnvString("LLM_MODEL", "google/gemini-2.0-flash-001"),
 
     DATABASE_URL: requireEnv("DATABASE_URL"),

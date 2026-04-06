@@ -80,11 +80,11 @@ export class OpenRouterProvider {
     private readonly apiKey: string;
 
     constructor() {
-        this.apiKey = process.env.OPENROUTER_API_KEY || process.env.LLM_API_KEY || "";
+        this.apiKey = process.env.OPENROUTER_API_KEY || "";
         if (this.apiKey) {
             logger.info("[OpenRouter] Initialised");
         } else {
-            logger.warn("[OpenRouter] Missing API key (OPENROUTER_API_KEY or LLM_API_KEY)");
+            logger.warn("[OpenRouter] Missing API key (OPENROUTER_API_KEY)");
         }
     }
 
