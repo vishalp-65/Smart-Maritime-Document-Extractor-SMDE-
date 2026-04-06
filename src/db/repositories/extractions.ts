@@ -161,11 +161,13 @@ export async function findExtractionById(
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 export function extractionFlags(e: Extraction): LLMFlag[] {
-    return (e.flagsJson as LLMFlag[] | null) ?? [];
+    const raw = (e.flagsJson as (LLMFlag | null)[] | null) ?? [];
+    return raw.filter((f): f is LLMFlag => f !== null && typeof f === "object" && "severity" in f);
 }
 
 export function extractionFields(e: Extraction): LLMDocumentField[] {
-    return (e.fieldsJson as LLMDocumentField[] | null) ?? [];
+    const raw = (e.fieldsJson as (LLMDocumentField | null)[] | null) ?? [];
+    return raw.filter((f): f is LLMDocumentField => f !== null && typeof f === "object" && "key" in f);
 }
 
 export function computeOverallHealth(

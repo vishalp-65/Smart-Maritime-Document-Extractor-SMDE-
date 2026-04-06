@@ -8,6 +8,7 @@ export type ErrorCode =
     | "JOB_NOT_FOUND"
     | "LLM_JSON_PARSE_FAIL"
     | "RATE_LIMITED"
+    | "VALIDATION_ERROR"
     | "INTERNAL_ERROR";
 
 export type ExtractionStatus = "QUEUED" | "PROCESSING" | "COMPLETE" | "FAILED";

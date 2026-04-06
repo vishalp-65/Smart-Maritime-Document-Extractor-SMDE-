@@ -9,6 +9,7 @@ const STATUS_MAP: Record<ErrorCode, number> = {
   JOB_NOT_FOUND: 404,
   LLM_JSON_PARSE_FAIL: 422,
   RATE_LIMITED: 429,
+  VALIDATION_ERROR: 400,
   INTERNAL_ERROR: 500,
 };
 
@@ -69,6 +70,7 @@ export function errorHandler(
   }
 
   // Default: INTERNAL_ERROR 500 — never expose internal details
+  console.error("[INTERNAL_ERROR]", err);
   const body: ErrorResponse = {
     error: "INTERNAL_ERROR",
     message: "An unexpected error occurred.",

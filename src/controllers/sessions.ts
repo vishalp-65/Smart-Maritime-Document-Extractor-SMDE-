@@ -9,7 +9,6 @@ import type { SessionResponse, SessionDocumentSummary, LLMFlag } from "../types"
 
 export async function getSession(req: Request, res: Response): Promise<void> {
     const { sessionId } = req.params as { sessionId: string };
-
     const session = await findSession(sessionId);
     if (!session) {
         res.status(404).json({
