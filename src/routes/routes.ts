@@ -8,6 +8,12 @@ import { getSession } from "../controllers/sessions";
 import { validateSession } from "../controllers/validation";
 import { getReport } from "../controllers/report";
 import { getHealth } from "../controllers/health";
+import { validate } from "../middleware/validate";
+import {
+    extractSchema,
+    jobParamsSchema,
+    sessionParamsSchema,
+} from "../schemas/validation";
 
 // Store file in memory — max size enforced here as a first gate;
 // the controller also validates it for a clear error message.
@@ -18,18 +24,28 @@ const upload = multer({
 
 const router = Router();
 
-// POST /api/extract — rate limited, multipart field is 'document' per spec
+// POST /api/extract – rate limited, multipart field is 'document' per spec
 router.post(
     "/api/extract",
     rateLimiter,
     upload.single("document"),
+    validate(extractSchema),
     handleExtract,
 );
 
-router.get("/api/jobs/:jobId", getJob);
-router.get("/api/sessions/:sessionId", getSession);
-router.post("/api/sessions/:sessionId/validate", validateSession);
-router.get("/api/sessions/:sessionId/report", getReport);
+router.get("/api/jobs/:jobId", validate(jobParamsSchema), getJob);
+
+router.get("/api/sessions/:sessionId", validate(sessionParamsSchema), getSession);
+router.post(
+    "/api/sessions/:sessionId/validate",
+    validate(sessionParamsSchema),
+    validateSession,
+);
+router.get(
+    "/api/sessions/:sessionId/report",
+    validate(sessionParamsSchema),
+    getReport,
+);
 router.get("/api/health", getHealth);
 
 export default router;

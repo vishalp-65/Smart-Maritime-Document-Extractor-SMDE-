@@ -58,7 +58,7 @@ export interface GenerationOptions {
         | boolean;
 }
 
-// ─── Constants ────────────────────────────────────────────────────────────────
+// Constants 
 
 const BASE_URL = "https://openrouter.ai/api/v1";
 const MAX_IMAGES = 5;
@@ -213,7 +213,7 @@ export class OpenRouterProvider {
     }
 }
 
-// ─── Pure helpers ─────────────────────────────────────────────────────────────
+// Pure helpers 
 
 function validateImages(images: string[]): string[] {
     const valid: string[] = [];
