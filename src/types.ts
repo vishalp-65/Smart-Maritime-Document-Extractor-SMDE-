@@ -11,143 +11,293 @@ export type ErrorCode =
     | "INTERNAL_ERROR";
 
 export type ExtractionStatus = "QUEUED" | "PROCESSING" | "COMPLETE" | "FAILED";
-
 export type JobStatus = "QUEUED" | "PROCESSING" | "COMPLETE" | "FAILED";
-
 export type SupportedMimeType = "image/jpeg" | "image/png" | "application/pdf";
+export type ConfidenceLevel = "HIGH" | "MEDIUM" | "LOW";
+export type OverallHealth = "OK" | "WARN" | "CRITICAL";
 
-// ─── Database Models ──────────────────────────────────────────────────────────
+// ─── LLM Extraction Response (from assignment prompt spec) ────────────────────
 
-export interface Session {
-    id: string;
-    created_at: Date;
-    updated_at: Date;
+export interface LLMDocumentField {
+    key: string;
+    label: string;
+    value: string;
+    importance: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+    status: "OK" | "EXPIRED" | "WARNING" | "MISSING" | "N/A";
 }
 
-export interface Extraction {
-    id: string;
-    session_id: string;
-    job_id: string | null;
-    file_hash: string;
-    filename: string;
-    mime_type: SupportedMimeType;
-    status: ExtractionStatus;
-    fields: DocumentFields | null;
-    raw_llm_response: string | null;
-    confidence: "HIGH" | "LOW" | null;
-    repaired: boolean;
-    error_code: ErrorCode | null;
-    error_message: string | null;
-    processing_time_ms: number | null;
-    created_at: Date;
-    updated_at: Date;
+export interface LLMValidityInfo {
+    dateOfIssue: string | null;
+    dateOfExpiry: string | "No Expiry" | "Lifetime" | null;
+    isExpired: boolean;
+    daysUntilExpiry: number | null;
+    revalidationRequired: boolean | null;
 }
 
-export interface Job {
-    id: string;
-    extraction_id: string;
-    status: JobStatus;
-    retryable: boolean;
-    queued_at: Date;
-    started_at: Date | null;
-    completed_at: Date | null;
-    error_code: ErrorCode | null;
-    error_message: string | null;
+export interface LLMComplianceInfo {
+    issuingAuthority: string;
+    regulationReference: string | null;
+    imoModelCourse: string | null;
+    recognizedAuthority: boolean;
+    limitations: string | null;
 }
 
-export interface Validation {
-    id: string;
-    session_id: string;
-    status: "COMPLETE" | "FAILED";
-    result: ValidationFields | null;
-    raw_llm_response: string | null;
-    error_code: ErrorCode | null;
-    created_at: Date;
+export interface LLMMedicalData {
+    fitnessResult: "FIT" | "UNFIT" | "N/A";
+    drugTestResult: "NEGATIVE" | "POSITIVE" | "N/A";
+    restrictions: string | null;
+    specialNotes: string | null;
+    expiryDate: string | null;
 }
 
-// ─── LLM Payload Structures ───────────────────────────────────────────────────
-
-export interface DocumentFields {
-    document_type: string;
-    document_number: string | null;
-    issuing_authority: string | null;
-    issue_date: string | null;
-    expiry_date: string | null;
-    holder_name: string | null;
-    holder_dob: string | null;
-    rank_or_capacity: string | null;
-    flag_state: string | null;
-    endorsements: string[];
-    confidence: "HIGH" | "LOW";
-    notes: string | null;
+export interface LLMFlag {
+    severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+    message: string;
 }
 
-export interface ComplianceCheck {
-    rule: string;
+export interface LLMExtractionPayload {
+    detection: {
+        documentType: string;
+        documentName: string;
+        category:
+            | "IDENTITY"
+            | "CERTIFICATION"
+            | "STCW_ENDORSEMENT"
+            | "MEDICAL"
+            | "TRAINING"
+            | "FLAG_STATE"
+            | "OTHER";
+        applicableRole: "DECK" | "ENGINE" | "BOTH" | "N/A";
+        isRequired: boolean;
+        confidence: ConfidenceLevel;
+        detectionReason: string;
+    };
+    holder: {
+        fullName: string | null;
+        dateOfBirth: string | null;
+        nationality: string | null;
+        passportNumber: string | null;
+        sirbNumber: string | null;
+        rank: string | null;
+        photo: "PRESENT" | "ABSENT";
+    };
+    fields: LLMDocumentField[];
+    validity: LLMValidityInfo;
+    compliance: LLMComplianceInfo;
+    medicalData: LLMMedicalData;
+    flags: LLMFlag[];
+    summary: string;
+}
+
+// ─── LLM Validation Response ──────────────────────────────────────────────────
+
+export interface HolderProfile {
+    fullName: string | null;
+    nationality: string | null;
+    rank: string | null;
+    dateOfBirth: string | null;
+    sirbNumber: string | null;
+    passportNumber: string | null;
+}
+
+export interface ConsistencyCheck {
+    field: string;
     status: "PASS" | "FAIL" | "WARN";
-    document_ref: string | null;
+    documents: string[];
+    foundValues: string[];
     detail: string;
 }
 
-export interface Discrepancy {
-    field: string;
-    documents: string[];
-    values: string[];
+export interface MissingDocument {
+    documentType: string;
+    reason: string;
+    severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 }
 
-export interface ValidationFields {
-    overall_compliant: boolean;
-    hire_recommendation: "HIRE" | "NO_HIRE" | "CONDITIONAL_HIRE";
-    checks: ComplianceCheck[];
-    expired_documents: string[];
-    missing_documents: string[];
-    discrepancies: Discrepancy[];
+export interface ExpiringDocument {
+    documentId: string;
+    documentType: string;
+    expiryDate: string;
+    daysUntilExpiry: number;
+}
+
+export interface MedicalFlag {
+    severity: "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+    message: string;
+    documentId: string | null;
+}
+
+export interface LLMValidationPayload {
+    holderProfile: HolderProfile;
+    consistencyChecks: ConsistencyCheck[];
+    missingDocuments: MissingDocument[];
+    expiringDocuments: ExpiringDocument[];
+    medicalFlags: MedicalFlag[];
+    overallStatus: "APPROVED" | "CONDITIONAL" | "REJECTED";
+    overallScore: number;
     summary: string;
+    recommendations: string[];
+}
+
+// ─── API Response Types ───────────────────────────────────────────────────────
+
+export interface ValidityResponse {
+    dateOfIssue: string | null;
+    dateOfExpiry: string | null;
+    isExpired: boolean;
+    daysUntilExpiry: number | null;
+    revalidationRequired: boolean | null;
+}
+
+export interface MedicalDataResponse {
+    fitnessResult: string | null;
+    drugTestResult: string | null;
+    restrictions: string | null;
+    specialNotes: string | null;
+    expiryDate: string | null;
+}
+
+export interface ExtractionApiResponse {
+    id: string;
+    sessionId: string;
+    fileName: string;
+    documentType: string | null;
+    documentName: string | null;
+    applicableRole: string | null;
+    category: string | null;
+    confidence: ConfidenceLevel | null;
+    holderName: string | null;
+    dateOfBirth: string | null;
+    sirbNumber: string | null;
+    passportNumber: string | null;
+    fields: LLMDocumentField[];
+    validity: ValidityResponse;
+    compliance: LLMComplianceInfo | null;
+    medicalData: MedicalDataResponse;
+    flags: LLMFlag[];
+    isExpired: boolean;
+    processingTimeMs: number | null;
+    summary: string | null;
+    createdAt: string;
+}
+
+export interface AsyncJobResponse {
+    jobId: string;
+    sessionId: string;
+    status: "QUEUED";
+    pollUrl: string;
+    estimatedWaitMs: number;
+}
+
+export interface JobStatusResponse {
+    jobId: string;
+    status: JobStatus;
+    queuePosition?: number;
+    startedAt?: string;
+    completedAt?: string;
+    estimatedCompleteMs?: number;
+    extractionId?: string;
+    result?: ExtractionApiResponse;
+    error?: string;
+    message?: string;
+    failedAt?: string;
+    retryable?: boolean;
+}
+
+export interface SessionDocumentSummary {
+    id: string;
+    fileName: string;
+    documentType: string | null;
+    applicableRole: string | null;
+    holderName: string | null;
+    confidence: ConfidenceLevel | null;
+    isExpired: boolean;
+    flagCount: number;
+    criticalFlagCount: number;
+    createdAt: string;
+}
+
+export interface SessionResponse {
+    sessionId: string;
+    documentCount: number;
+    detectedRole: string | null;
+    overallHealth: OverallHealth;
+    documents: SessionDocumentSummary[];
+    pendingJobs: string[];
+}
+
+export interface ValidationApiResponse {
+    sessionId: string;
+    holderProfile: HolderProfile;
+    consistencyChecks: ConsistencyCheck[];
+    missingDocuments: MissingDocument[];
+    expiringDocuments: ExpiringDocument[];
+    medicalFlags: MedicalFlag[];
+    overallStatus: "APPROVED" | "CONDITIONAL" | "REJECTED";
+    overallScore: number;
+    summary: string;
+    recommendations: string[];
+    validatedAt: string;
 }
 
 // ─── Report Types ─────────────────────────────────────────────────────────────
 
 export interface ReportDocument {
-    extraction_id: string;
-    filename: string;
-    document_type: string | null;
+    extractionId: string;
+    fileName: string;
+    documentType: string | null;
+    documentName: string | null;
+    applicableRole: string | null;
     status: ExtractionStatus;
-    confidence: "HIGH" | "LOW" | null;
-    expiry_date: string | null;
-    is_expired: boolean;
+    confidence: ConfidenceLevel | null;
+    holderName: string | null;
+    isExpired: boolean;
+    dateOfExpiry: string | null;
+    daysUntilExpiry: number | null;
+    flags: LLMFlag[];
+    criticalFlags: LLMFlag[];
+    createdAt: string;
+}
+
+export interface ComplianceReportStats {
+    totalDocuments: number;
+    complete: number;
+    failed: number;
+    pending: number;
+    expired: number;
+    expiringSoon: number; // within 90 days
 }
 
 export interface ComplianceReport {
-    session_id: string;
-    generated_at: string;
-    hire_recommendation: "HIRE" | "NO_HIRE" | "CONDITIONAL_HIRE" | "PENDING";
+    sessionId: string;
+    generatedAt: string;
+    overallStatus: "APPROVED" | "CONDITIONAL" | "REJECTED" | "PENDING";
+    overallScore: number | null;
+    hireRecommendation: "HIRE" | "NO_HIRE" | "CONDITIONAL_HIRE" | "PENDING";
+    holderProfile: HolderProfile | null;
     summary: string;
     documents: ReportDocument[];
-    compliance_checks: ComplianceCheck[];
-    discrepancies: Discrepancy[];
-    expired_documents: string[];
-    missing_documents: string[];
-    processing_stats: {
-        total_documents: number;
-        complete: number;
-        failed: number;
-        pending: number;
+    consistencyChecks: ConsistencyCheck[];
+    missingDocuments: MissingDocument[];
+    expiringDocuments: ExpiringDocument[];
+    medicalFlags: MedicalFlag[];
+    recommendations: string[];
+    stats: ComplianceReportStats;
+    lastValidatedAt: string | null;
+}
+
+// ─── Health ───────────────────────────────────────────────────────────────────
+
+export interface HealthResponse {
+    status: "OK" | "DEGRADED" | "ERROR";
+    version: string;
+    uptime: number;
+    dependencies: {
+        database: "OK" | "ERROR";
+        llmProvider: "OK" | "ERROR" | "UNCHECKED";
+        queue: "OK" | "ERROR";
     };
-}
-
-// ─── LLM Service Types ────────────────────────────────────────────────────────
-
-export interface LLMExtractionResult {
-    parsed: DocumentFields | null;
-    rawResponse: string;
-    confidence: "HIGH" | "LOW" | null;
-    repaired: boolean;
-    timedOut: boolean;
-}
-
-export interface LLMValidationResult {
-    parsed: ValidationFields | null;
-    rawResponse: string;
+    timestamp: string;
 }
 
 // ─── Service Params ───────────────────────────────────────────────────────────
@@ -159,14 +309,10 @@ export interface ExtractionParams {
     sessionId?: string;
 }
 
-export interface ExtractedDocument {
-    extraction_id: string;
-    fields: DocumentFields;
-}
-
-export interface ValidationParams {
-    documents: ExtractedDocument[];
-    sessionId: string;
+export interface ValidationDocInput {
+    extractionId: string;
+    payload: LLMExtractionPayload;
+    filename: string;
 }
 
 export interface JobPayload {
@@ -178,10 +324,27 @@ export interface JobPayload {
     extractionId: string;
 }
 
+// ─── LLM Service Results ──────────────────────────────────────────────────────
+
+export interface LLMExtractionResult {
+    parsed: LLMExtractionPayload | null;
+    rawResponse: string;
+    confidence: ConfidenceLevel | null;
+    repaired: boolean;
+    timedOut: boolean;
+}
+
+export interface LLMValidationResult {
+    parsed: LLMValidationPayload | null;
+    rawResponse: string;
+}
+
 // ─── HTTP Error Response ──────────────────────────────────────────────────────
 
 export interface ErrorResponse {
     error: ErrorCode;
     message: string;
+    extractionId?: string;
+    retryAfterMs?: number | null;
     retryable?: boolean;
 }
