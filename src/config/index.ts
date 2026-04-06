@@ -47,7 +47,7 @@ function getEnvBool(name: string, defaultValue: boolean): boolean {
 }
 
 export const config: Config = {
-    LLM_MODEL: getEnvString("LLM_MODEL", "google/gemini-2.0-flash-001"),
+    LLM_MODEL: getEnvString("LLM_MODEL", "google/gemini-2.5-flash-lite"),
 
     DATABASE_URL: requireEnv("DATABASE_URL"),
     DATABASE_SSL: getEnvBool("DATABASE_SSL", false),

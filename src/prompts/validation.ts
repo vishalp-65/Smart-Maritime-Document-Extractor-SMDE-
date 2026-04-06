@@ -32,19 +32,27 @@ ${docBlock}
 
 Perform the following checks:
 
-1. HOLDER IDENTITY: Extract and consolidate the holder's profile from all documents. Flag any discrepancies in name, date of birth, nationality, SIRB number, or passport number across documents.
+1. HOLDER IDENTITY & CONSOLIDATION: Extract and consolidate the holder's profile from all documents. Choose the most reliable source (e.g., Passport or SIRB) for each field. Flag any discrepancies in name, date of birth, nationality, SIRB number, or passport number across documents.
 
-2. STCW COMPLIANCE: For Deck officers, verify COC, GMDSS, ECDIS, and all mandatory STCW certificates. For Engine officers, verify COC, relevant engineering endorsements. For all: Verify BT, PSC, FF, MFA, MECA, SSO where applicable.
+2. STCW COMPLIANCE: Verify the presence and validity of mandatory certificates based on the role. 
+   MANDATORY REFERENCE:
+   - ALL ROLES: Seafarer's Identity Document (SIRB), Passport, Medical Certificate (PEME), Basic Training (BT/BST), Security Awareness Training.
+   - DECK OFFICERS: Certificate of Competency (COC), GMDSS, ECDIS, ARPA/Radar, SSO.
+   - ENGINE OFFICERS: Certificate of Competency (COC), High Voltage, Engine Room Watchkeeping (ERM).
+   - RATINGS: Watchkeeping Certificate.
 
-3. MEDICAL FITNESS: Check PEME validity, drug test result, fitness declaration. Flag UNFIT or POSITIVE results as CRITICAL.
+3. MEDICAL FITNESS: Check PEME validity, drug test result, and fitness declaration. Flag UNFIT or POSITIVE results as CRITICAL.
 
-4. EXPIRY ANALYSIS: Identify all certificates that are expired or will expire within 90 days. Certificates expiring within 30 days are CRITICAL.
+4. EXPIRY ANALYSIS: Identify all certificates that are expired or will expire within 120 days. 
+   - Expired or expiring < 30 days: CRITICAL.
+   - Expiring 30-90 days: HIGH.
+   - Expiring 90-120 days: MEDIUM.
 
-5. MISSING DOCUMENTS: Based on the detected role (DECK/ENGINE), identify which required certificates are absent from the package.
+5. MISSING DOCUMENTS: Identify which mandatory certificates (from the Reference Table above) are absent from the submitted package.
 
-6. CROSS-DOCUMENT CONSISTENCY: Compare holder name, DOB, nationality, SIRB, passport across documents. Flag any mismatch.
+6. CROSS-DOCUMENT CONSISTENCY: Compare holder name, DOB, nationality, SIRB, passport across documents. Flag any mismatch as 'FAIL'. If a core identity field (Name, DOB, Nationality, Passport, SIRB) is NOT found in ANY of the submitted documents, set its status to 'WARN' instead of 'PASS'.
 
-7. AUTHORITY RECOGNITION: Flag any certificate from an authority not recognized under STCW white list.
+7. AUTHORITY RECOGNITION: Flag any certificate from an authority not recognized under STCW white list or if there's reason to doubt authenticity.
 
 === OUTPUT FORMAT ===
 
@@ -52,12 +60,12 @@ Return ONLY a valid JSON object with this exact structure. No markdown. No code 
 
 {
   "holderProfile": {
-    "fullName": "string or null",
-    "nationality": "string or null",
-    "rank": "string or null",
-    "dateOfBirth": "string or null",
-    "sirbNumber": "string or null",
-    "passportNumber": "string or null"
+    "fullName": "Consolidated full name or null",
+    "nationality": "Consolidated nationality or null",
+    "rank": "Detected highest rank/role or null",
+    "dateOfBirth": "YYYY-MM-DD or null",
+    "sirbNumber": "Consolidated SIRB or null",
+    "passportNumber": "Consolidated Passport or null"
   },
   "consistencyChecks": [
     {
@@ -70,7 +78,7 @@ Return ONLY a valid JSON object with this exact structure. No markdown. No code 
   ],
   "missingDocuments": [
     {
-      "documentType": "COC | PEME | etc",
+      "documentType": "COC | PEME | BT | etc",
       "reason": "Why this document is required",
       "severity": "CRITICAL | HIGH | MEDIUM | LOW"
     }
@@ -92,19 +100,22 @@ Return ONLY a valid JSON object with this exact structure. No markdown. No code 
   ],
   "overallStatus": "APPROVED | CONDITIONAL | REJECTED",
   "overallScore": 0,
-  "summary": "Two to three sentence plain English summary for the Manning Agent.",
+  "summary": "Two to three sentence plain English summary of findings.",
   "recommendations": ["Action item 1", "Action item 2"]
 }
 
-Score guidelines: 100 = fully compliant, 0 = rejected. Deduct:
-- 30 points per CRITICAL issue
-- 15 points per HIGH issue
-- 5 points per MEDIUM issue
-- 2 points per LOW issue
+=== SCORING & STATUS RULES ===
+
+Start with a base score of 100. Deduct for every issue found in all sections:
+- CRITICAL ISSUE: -30 points (e.g. Mandatory doc missing, Expired cert, UNFIT medical, Identity Fraud)
+- HIGH ISSUE: -15 points (e.g. STCW training missing, Expiring < 90 days, Major name discrepancy)
+- MEDIUM ISSUE: -5 points (e.g. Optional cert missing, Expiring < 120 days, Minor formatting discrepancy)
+- LOW ISSUE: -2 points (e.g. Low confidence extraction)
 Minimum score = 0.
 
 overallStatus rules:
-- APPROVED: score >= 80, no CRITICAL, no expired required certs, no UNFIT/POSITIVE medical
-- REJECTED: score < 40, OR any CRITICAL medical flag, OR required cert expired
-- CONDITIONAL: everything else`;
+- APPROVED: score >= 85, no CRITICAL issues, no HIGH issues related to identity or medical.
+- REJECTED: score < 50, OR any CRITICAL medical flag, OR required cert expired.
+- CONDITIONAL: everything else (e.g. score between 50-84, minor missing training).
+`;
 }
