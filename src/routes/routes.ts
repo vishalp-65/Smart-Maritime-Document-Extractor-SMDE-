@@ -1,13 +1,13 @@
 import { Router } from "express";
 import multer from "multer";
-import { config } from "./config";
-import { rateLimiter } from "./middleware/rateLimiter";
-import { handleExtract } from "./controllers/extract";
-import { getJob } from "./controllers/jobs";
-import { getSession } from "./controllers/sessions";
-import { validateSession } from "./controllers/validation";
-import { getReport } from "./controllers/report";
-import { getHealth } from "./controllers/health";
+import { config } from "../config";
+import { rateLimiter } from "../middleware/rateLimiter";
+import { handleExtract } from "../controllers/extract";
+import { getJob } from "../controllers/jobs";
+import { getSession } from "../controllers/sessions";
+import { validateSession } from "../controllers/validation";
+import { getReport } from "../controllers/report";
+import { getHealth } from "../controllers/health";
 
 // Store file in memory — max size enforced here as a first gate;
 // the controller also validates it for a clear error message.
