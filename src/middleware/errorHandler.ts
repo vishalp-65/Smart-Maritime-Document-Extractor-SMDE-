@@ -11,6 +11,7 @@ const STATUS_MAP: Record<ErrorCode, number> = {
   RATE_LIMITED: 429,
   VALIDATION_ERROR: 400,
   INTERNAL_ERROR: 500,
+  JOB_NOT_RETRYABLE: 400,
 };
 
 const KNOWN_CODES = new Set<string>(Object.keys(STATUS_MAP));

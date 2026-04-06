@@ -30,6 +30,7 @@ export async function handleExtract(
 
     // File validation
     if (!file) {
+        logger.warn(`[Extract] No file attached. Content-Type: ${req.headers["content-type"]}`);
         res.status(400).json({
             error: "UNSUPPORTED_FORMAT",
             message:

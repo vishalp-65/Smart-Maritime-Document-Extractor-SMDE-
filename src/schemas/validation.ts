@@ -11,8 +11,8 @@ export const uuidSchema = z.string().uuid();
  */
 export const extractSchema = z.object({
     body: z.object({
-        sessionId: z.string().uuid().optional(),
-        webhookUrl: z.string().url().optional(),
+        sessionId: z.string().uuid().or(z.literal("")).transform(v => v === "" ? undefined : v).optional(),
+        webhookUrl: z.string().url().or(z.literal("")).transform(v => v === "" ? undefined : v).optional(),
     }),
     query: z.object({
         mode: z.enum(["sync", "async"]).optional().default("async"),

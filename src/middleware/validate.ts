@@ -12,9 +12,9 @@ export const validate = (schema: AnyZodObject) => {
     return async (req: Request, res: Response, next: NextFunction) => {
         try {
             const parsed = await schema.parseAsync({
-                body: req.body,
-                query: req.query,
-                params: req.params,
+                body: req.body || {},
+                query: req.query || {},
+                params: req.params || {},
             });
             // In Express 5, req.query and req.params are often read-only getters.
             // We mutate the objects instead of reassigning the properties.

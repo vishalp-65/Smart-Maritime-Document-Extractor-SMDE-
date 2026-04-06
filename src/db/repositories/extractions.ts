@@ -56,8 +56,21 @@ export async function markExtractionComplete(
 ): Promise<void> {
     const { payload } = data;
     const expiry = payload.validity.dateOfExpiry;
-    const isExpiry = expiry && expiry !== "No Expiry" && expiry !== "Lifetime";
-    const expiryDate = isExpiry ? new Date(expiry!) : null;
+    const isExpiryString =
+        expiry &&
+        expiry !== "No Expiry" &&
+        expiry !== "Lifetime" &&
+        expiry !== "N/A" &&
+        expiry !== "None";
+
+    let expiryDate: Date | null = null;
+    if (isExpiryString) {
+        const d = new Date(expiry!);
+        if (!isNaN(d.getTime())) {
+            expiryDate = d;
+        }
+    }
+
     const now = new Date();
     const isExpired = expiryDate ? expiryDate < now : false;
     const daysUntilExpiry = expiryDate

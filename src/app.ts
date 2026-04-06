@@ -9,8 +9,21 @@ import { errorHandler } from "./middleware/errorHandler";
 import { requestLogger } from "./middleware/requestLogger";
 import { connectionPreflight } from "./services/llm/providers/ConnectionPreflight";
 import { logger } from "./config/logger";
+import swaggerUi from "swagger-ui-express";
+import YAML from "yamljs";
+import path from "path";
 
 const app = express();
+
+// Swagger Documentation
+try {
+    const swaggerPath = path.join(process.cwd(), "docs/swagger.yaml");
+    const swaggerDocument = YAML.load(swaggerPath);
+    app.use("/docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+    logger.info(`[app] Swagger documentation loaded from ${swaggerPath}`);
+} catch (err) {
+    logger.error("[app] Failed to load Swagger documentation:", err);
+}
 
 // Middleware
 app.use(requestLogger);

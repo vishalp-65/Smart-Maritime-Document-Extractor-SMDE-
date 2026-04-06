@@ -1,0 +1,551 @@
+openapi: 3.0.3
+info:
+  title: Smart Maritime Document Extractor (SMDE) API
+  description: >
+    SMDE is an LLM-powered service for extracting seafarer credential data and performing compliance validation.
+    It supports both synchronous and asynchronous extraction workflows.
+  version: 1.0.0
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+paths:
+  /api/extract:
+    post:
+      summary: Extract document data
+      description: Upload a maritime document (PDF, PNG, JPEG) to extract structured data.
+      tags:
+        - Extraction
+      parameters:
+        - in: query
+          name: mode
+          schema:
+            type: string
+            enum: [sync, async]
+            default: async
+          description: Processing mode. Sync returns result immediately (may time out), async returns a job ID to poll.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required:
+                - document
+              properties:
+                document:
+                  type: string
+                  format: binary
+                  description: The maritime document file (max 10MB).
+                sessionId:
+                  type: string
+                  format: uuid
+                  example: ""
+                  description: Optional session ID to group documents. If omitted, a new one is generated.
+                webhookUrl:
+                  type: string
+                  format: uri
+                  example: ""
+                  description: Optional URL for asynchronous job completion notifications.
+      responses:
+        '200':
+          description: Extraction successful (Sync mode)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExtractionApiResponse'
+          headers:
+            X-Deduplicated:
+              schema:
+                type: boolean
+              description: Indicates if the file was already processed in this session.
+        '202':
+          description: Extraction job queued (Async mode)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncJobResponse'
+        '400':
+          description: Unsupported format or missing file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '413':
+          description: File too large
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: LLM processing or parsing failure
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs/{jobId}:
+    get:
+      summary: Get job status
+      description: Poll for the status and result of an asynchronous extraction job.
+      tags:
+        - Jobs
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Job status retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobStatusResponse'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/jobs/{jobId}/retry:
+    post:
+      summary: Retry a failed job
+      description: Re-queues a failed extraction job for processing.
+      tags:
+        - Jobs
+      parameters:
+        - in: path
+          name: jobId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '202':
+          description: Job re-queued
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AsyncJobResponse'
+        '404':
+          description: Job not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: Job not retryable
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/sessions/{sessionId}:
+    get:
+      summary: Get session details
+      description: Returns a list of all documents and pending jobs associated with a session.
+      tags:
+        - Sessions
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Session data retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionResponse'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/sessions/{sessionId}/validate:
+    post:
+      summary: Validate session
+      description: Performs cross-document consistency checks and compliance audits for the session.
+      tags:
+        - Sessions
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Validation complete
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationApiResponse'
+        '400':
+          description: Insufficient documents for validation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/sessions/{sessionId}/report:
+    get:
+      summary: Generate session report
+      description: Generates a comprehensive compliance and health report for the session.
+      tags:
+        - Sessions
+      parameters:
+        - in: path
+          name: sessionId
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Report generated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComplianceReport'
+        '404':
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /api/health:
+    get:
+      summary: Health check
+      description: Returns the health status of the API and its dependencies.
+      tags:
+        - System
+      responses:
+        '200':
+          description: System health status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+
+components:
+  schemas:
+    # Basic Enums
+    ConfidenceLevel:
+      type: string
+      enum: [HIGH, MEDIUM, LOW]
+    
+    ExtractionStatus:
+      type: string
+      enum: [QUEUED, PROCESSING, COMPLETE, FAILED]
+    
+    JobStatus:
+      type: string
+      enum: [QUEUED, PROCESSING, COMPLETE, FAILED]
+    
+    ErrorCode:
+      type: string
+      enum:
+        - UNSUPPORTED_FORMAT
+        - INSUFFICIENT_DOCUMENTS
+        - FILE_TOO_LARGE
+        - SESSION_NOT_FOUND
+        - JOB_NOT_FOUND
+        - JOB_NOT_RETRYABLE
+        - LLM_JSON_PARSE_FAIL
+        - RATE_LIMITED
+        - VALIDATION_ERROR
+        - INTERNAL_ERROR
+
+    # Extraction Payload (The heavy structure)
+    LLMDocumentField:
+      type: object
+      required:
+        - key
+        - label
+        - value
+        - importance
+        - status
+      properties:
+        key: { type: string }
+        label: { type: string }
+        value: { type: string }
+        importance: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] }
+        status: { type: string, enum: [OK, EXPIRED, WARNING, MISSING, N/A] }
+
+    ValidityResponse:
+      type: object
+      required:
+        - isExpired
+      properties:
+        dateOfIssue: { type: string, format: date-time, nullable: true }
+        dateOfExpiry: { type: string, format: date-time, nullable: true }
+        isExpired: { type: boolean }
+        daysUntilExpiry: { type: integer, nullable: true }
+        revalidationRequired: { type: boolean, nullable: true }
+
+    ComplianceInfo:
+      type: object
+      required:
+        - issuingAuthority
+        - recognizedAuthority
+      properties:
+        issuingAuthority: { type: string }
+        regulationReference: { type: string, nullable: true }
+        imoModelCourse: { type: string, nullable: true }
+        recognizedAuthority: { type: boolean }
+        limitations: { type: string, nullable: true }
+
+    MedicalDataResponse:
+      type: object
+      properties:
+        fitnessResult: { type: string, nullable: true }
+        drugTestResult: { type: string, nullable: true }
+        restrictions: { type: string, nullable: true }
+        specialNotes: { type: string, nullable: true }
+        expiryDate: { type: string, format: date-time, nullable: true }
+
+    LLMFlag:
+      type: object
+      required:
+        - severity
+        - message
+      properties:
+        severity: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] }
+        message: { type: string }
+
+    ExtractionApiResponse:
+      type: object
+      required:
+        - id
+        - sessionId
+        - fileName
+        - validity
+        - medicalData
+        - flags
+        - isExpired
+        - createdAt
+      properties:
+        id: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        fileName: { type: string }
+        documentType: { type: string, nullable: true }
+        documentName: { type: string, nullable: true }
+        applicableRole: { type: string, nullable: true }
+        category: { type: string, nullable: true }
+        confidence: { $ref: '#/components/schemas/ConfidenceLevel' }
+        holderName: { type: string, nullable: true }
+        dateOfBirth: { type: string, format: date, nullable: true }
+        sirbNumber: { type: string, nullable: true }
+        passportNumber: { type: string, nullable: true }
+        fields: { type: array, items: { $ref: '#/components/schemas/LLMDocumentField' } }
+        validity: { $ref: '#/components/schemas/ValidityResponse' }
+        compliance: { $ref: '#/components/schemas/ComplianceInfo', nullable: true }
+        medicalData: { $ref: '#/components/schemas/MedicalDataResponse' }
+        flags: { type: array, items: { $ref: '#/components/schemas/LLMFlag' } }
+        isExpired: { type: boolean }
+        processingTimeMs: { type: integer, nullable: true }
+        summary: { type: string, nullable: true }
+        createdAt: { type: string, format: date-time }
+
+    # Async Responses
+    AsyncJobResponse:
+      type: object
+      properties:
+        jobId: { type: string, format: uuid }
+        sessionId: { type: string, format: uuid }
+        status: { type: string, example: "QUEUED" }
+        pollUrl: { type: string }
+        estimatedWaitMs: { type: integer }
+        webhookUrl: { type: string, format: uri, nullable: true }
+
+    JobStatusResponse:
+      type: object
+      properties:
+        jobId: { type: string, format: uuid }
+        status: { $ref: '#/components/schemas/JobStatus' }
+        queuePosition: { type: integer }
+        startedAt: { type: string, format: date-time }
+        completedAt: { type: string, format: date-time }
+        estimatedCompleteMs: { type: integer }
+        extractionId: { type: string, format: uuid }
+        result: { $ref: '#/components/schemas/ExtractionApiResponse' }
+        error: { type: string }
+        message: { type: string }
+        failedAt: { type: string, format: date-time }
+        retryable: { type: boolean }
+        webhookUrl: { type: string, format: uri, nullable: true }
+
+    # Session Responses
+    SessionDocumentSummary:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        fileName: { type: string }
+        documentType: { type: string, nullable: true }
+        applicableRole: { type: string, nullable: true }
+        holderName: { type: string, nullable: true }
+        confidence: { $ref: '#/components/schemas/ConfidenceLevel' }
+        isExpired: { type: boolean }
+        flagCount: { type: integer }
+        criticalFlagCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+
+    SessionResponse:
+      type: object
+      properties:
+        sessionId: { type: string, format: uuid }
+        documentCount: { type: integer }
+        detectedRole: { type: string, nullable: true }
+        overallHealth: { type: string, enum: [OK, WARN, CRITICAL] }
+        documents: { type: array, items: { $ref: '#/components/schemas/SessionDocumentSummary' } }
+        pendingJobs: { type: array, items: { type: string, format: uuid } }
+
+    # Validation & Report
+    HolderProfile:
+      type: object
+      properties:
+        fullName: { type: string, nullable: true }
+        nationality: { type: string, nullable: true }
+        rank: { type: string, nullable: true }
+        dateOfBirth: { type: string, format: date, nullable: true }
+        sirbNumber: { type: string, nullable: true }
+        passportNumber: { type: string, nullable: true }
+
+    ConsistencyCheck:
+      type: object
+      properties:
+        field: { type: string }
+        status: { type: string, enum: [PASS, FAIL, WARN] }
+        documents: { type: array, items: { type: string } }
+        foundValues: { type: array, items: { type: string } }
+        detail: { type: string }
+
+    MissingDocument:
+      type: object
+      properties:
+        documentType: { type: string }
+        reason: { type: string }
+        severity: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] }
+
+    ExpiringDocument:
+      type: object
+      properties:
+        documentId: { type: string, format: uuid }
+        documentType: { type: string }
+        expiryDate: { type: string, format: date }
+        daysUntilExpiry: { type: integer }
+
+    MedicalFlag:
+      type: object
+      properties:
+        severity: { type: string, enum: [CRITICAL, HIGH, MEDIUM, LOW] }
+        message: { type: string }
+        documentId: { type: string, format: uuid, nullable: true }
+
+    ValidationApiResponse:
+      type: object
+      properties:
+        sessionId: { type: string, format: uuid }
+        holderProfile: { $ref: '#/components/schemas/HolderProfile' }
+        consistencyChecks: { type: array, items: { $ref: '#/components/schemas/ConsistencyCheck' } }
+        missingDocuments: { type: array, items: { $ref: '#/components/schemas/MissingDocument' } }
+        expiringDocuments: { type: array, items: { $ref: '#/components/schemas/ExpiringDocument' } }
+        medicalFlags: { type: array, items: { $ref: '#/components/schemas/MedicalFlag' } }
+        overallStatus: { type: string, enum: [APPROVED, CONDITIONAL, REJECTED] }
+        overallScore: { type: number }
+        summary: { type: string }
+        recommendations: { type: array, items: { type: string } }
+        validatedAt: { type: string, format: date-time }
+
+    ReportDocument:
+      type: object
+      properties:
+        extractionId: { type: string, format: uuid }
+        fileName: { type: string }
+        documentType: { type: string, nullable: true }
+        documentName: { type: string, nullable: true }
+        applicableRole: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/ExtractionStatus' }
+        confidence: { $ref: '#/components/schemas/ConfidenceLevel' }
+        holderName: { type: string, nullable: true }
+        isExpired: { type: boolean }
+        dateOfExpiry: { type: string, format: date, nullable: true }
+        daysUntilExpiry: { type: integer, nullable: true }
+        flags: { type: array, items: { $ref: '#/components/schemas/LLMFlag' } }
+        criticalFlags: { type: array, items: { $ref: '#/components/schemas/LLMFlag' } }
+        createdAt: { type: string, format: date-time }
+
+    ComplianceReport:
+      type: object
+      properties:
+        sessionId: { type: string, format: uuid }
+        generatedAt: { type: string, format: date-time }
+        overallStatus: { type: string, enum: [APPROVED, CONDITIONAL, REJECTED, PENDING] }
+        overallScore: { type: number, nullable: true }
+        hireRecommendation: { type: string, enum: [HIRE, NO_HIRE, CONDITIONAL_HIRE, PENDING] }
+        holderProfile: { $ref: '#/components/schemas/HolderProfile', nullable: true }
+        summary: { type: string }
+        documents: { type: array, items: { $ref: '#/components/schemas/ReportDocument' } }
+        consistencyChecks: { type: array, items: { $ref: '#/components/schemas/ConsistencyCheck' } }
+        missingDocuments: { type: array, items: { $ref: '#/components/schemas/MissingDocument' } }
+        expiringDocuments: { type: array, items: { $ref: '#/components/schemas/ExpiringDocument' } }
+        medicalFlags: { type: array, items: { $ref: '#/components/schemas/MedicalFlag' } }
+        recommendations: { type: array, items: { type: string } }
+        stats:
+          type: object
+          properties:
+            totalDocuments: { type: integer }
+            complete: { type: integer }
+            failed: { type: integer }
+            pending: { type: integer }
+            expired: { type: integer }
+            expiringSoon: { type: integer }
+        lastValidatedAt: { type: string, format: date-time, nullable: true }
+
+    # Health & Error
+    HealthResponse:
+      type: object
+      properties:
+        status: { type: string, enum: [OK, DEGRADED, ERROR] }
+        version: { type: string }
+        uptime: { type: number }
+        dependencies:
+          type: object
+          properties:
+            database: { type: string, enum: [OK, ERROR] }
+            llmProvider: { type: string, enum: [OK, ERROR, UNCHECKED] }
+            queue: { type: string, enum: [OK, ERROR] }
+        timestamp: { type: string, format: date-time }
+
+    ErrorResponse:
+      type: object
+      properties:
+        error: { $ref: '#/components/schemas/ErrorCode' }
+        message: { type: string }
+        extractionId: { type: string, format: uuid }
+        retryAfterMs: { type: integer, nullable: true }
+        retryable: { type: boolean }
