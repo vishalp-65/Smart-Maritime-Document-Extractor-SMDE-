@@ -3,7 +3,7 @@ import multer from "multer";
 import { config } from "../config";
 import { rateLimiter } from "../middleware/rateLimiter";
 import { handleExtract } from "../controllers/extract";
-import { getJob } from "../controllers/jobs";
+import { getJob, retryJob } from "../controllers/jobs";
 import { getSession } from "../controllers/sessions";
 import { validateSession } from "../controllers/validation";
 import { getReport } from "../controllers/report";
@@ -12,6 +12,7 @@ import { validate } from "../middleware/validate";
 import {
     extractSchema,
     jobParamsSchema,
+    jobRetrySchema,
     sessionParamsSchema,
 } from "../schemas/validation";
 
@@ -34,6 +35,11 @@ router.post(
 );
 
 router.get("/api/jobs/:jobId", validate(jobParamsSchema), getJob);
+router.post(
+    "/api/jobs/:jobId/retry",
+    validate(jobRetrySchema),
+    retryJob,
+);
 
 router.get("/api/sessions/:sessionId", validate(sessionParamsSchema), getSession);
 router.post(
