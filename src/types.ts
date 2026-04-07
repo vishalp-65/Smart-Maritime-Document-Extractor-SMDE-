@@ -188,6 +188,7 @@ export interface AsyncJobResponse {
     status: "QUEUED";
     pollUrl: string;
     estimatedWaitMs: number;
+    webhookUrl?: string | null;
 }
 
 export interface JobStatusResponse {
@@ -203,6 +204,7 @@ export interface JobStatusResponse {
     message?: string;
     failedAt?: string;
     retryable?: boolean;
+    webhookUrl?: string | null;
 }
 
 export interface SessionDocumentSummary {

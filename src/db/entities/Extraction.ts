@@ -21,6 +21,9 @@ export class Extraction {
     @PrimaryColumn({ type: "uuid" })
     id!: string;
 
+    @Column({ name: "file_data", type: "bytea", nullable: true, select: false })
+    fileData!: Buffer | null;
+
     @Column({ name: "session_id", type: "uuid" })
     sessionId!: string;
 

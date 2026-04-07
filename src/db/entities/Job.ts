@@ -26,6 +26,9 @@ export class Job {
     @Column({ name: "session_id", type: "uuid" })
     sessionId!: string;
 
+    @Column({ name: "webhook_url", type: "text", nullable: true })
+    webhookUrl!: string | null;
+
     @Column({
         type: "enum",
         enum: ["QUEUED", "PROCESSING", "COMPLETE", "FAILED"],
