@@ -13,6 +13,7 @@ export interface Config {
     MAX_FILE_SIZE_BYTES: number;
     APP_VERSION: string;
     OPENROUTER_API_KEY: string;
+    WEBHOOK_SECRET: string;
 }
 
 function requireEnv(name: string): string {
@@ -60,4 +61,5 @@ export const config: Config = {
     MAX_FILE_SIZE_BYTES: getEnvInt("MAX_FILE_SIZE_BYTES", 10485760),
     APP_VERSION: getEnvString("APP_VERSION", "1.0.0"),
     OPENROUTER_API_KEY: getEnvString("OPENROUTER_API_KEY", ""),
+    WEBHOOK_SECRET: getEnvString("WEBHOOK_SECRET", "smde_default_secret_32_chars_long_!!"),
 };

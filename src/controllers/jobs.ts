@@ -1,8 +1,9 @@
 import { Request, Response } from "express";
-import { findJobById, countQueuedBefore } from "../db/repositories/jobs";
+import { findJobById, countQueuedBefore, markJobQueued } from "../db/repositories/jobs";
 import { findExtractionById } from "../db/repositories/extractions";
+import { enqueue, getQueueLength } from "../services/queue";
 import { toExtractionApiResponse } from "../services/mappers";
-import type { JobStatusResponse } from "../types";
+import type { JobStatusResponse, AsyncJobResponse } from "../types";
 
 const ESTIMATED_PROCESSING_MS = 6000;
 
@@ -73,4 +74,62 @@ export async function getJob(req: Request, res: Response): Promise<void> {
         estimatedCompleteMs: remaining,
     };
     res.status(200).json(body);
+}
+
+export async function retryJob(req: Request, res: Response): Promise<void> {
+    const { jobId } = req.params as { jobId: string };
+
+    const job = await findJobById(jobId);
+    if (!job) {
+        res.status(404).json({
+            error: "JOB_NOT_FOUND",
+            message: `Job ${jobId} not found`,
+        });
+        return;
+    }
+
+    if (job.status !== "FAILED") {
+        res.status(400).json({
+            error: "JOB_NOT_RETRYABLE",
+            message: `Job ${jobId} is in status ${job.status} and cannot be retried. Only FAILED jobs can be retried.`,
+        });
+        return;
+    }
+
+    const extraction = await findExtractionById(job.extractionId);
+    if (!extraction || !extraction.fileData) {
+        res.status(410).json({
+            error: "INTERNAL_ERROR",
+            message: "Underlying file data was already purged or not found. Cannot retry.",
+        });
+        return;
+    }
+
+    // Update DB status
+    await markJobQueued(jobId);
+
+    // Re-enqueue
+    enqueue(jobId, {
+        fileBuffer: extraction.fileData,
+        mimeType: extraction.mimeType,
+        filename: extraction.filename,
+        sessionId: extraction.sessionId,
+        fileHash: extraction.fileHash,
+        extractionId: extraction.id,
+        webhookUrl: job.webhookUrl,
+    });
+
+    const queueLen = getQueueLength();
+    const estimatedWaitMs = Math.max(queueLen * 6000, 2000);
+
+    const body: AsyncJobResponse = {
+        jobId: job.id,
+        sessionId: job.sessionId,
+        status: "QUEUED",
+        pollUrl: `/api/jobs/${job.id}`,
+        estimatedWaitMs,
+        webhookUrl: job.webhookUrl,
+    };
+
+    res.status(202).json(body);
 }

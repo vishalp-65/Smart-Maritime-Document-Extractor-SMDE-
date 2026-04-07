@@ -61,6 +61,8 @@ export async function handleExtract(
     // Session resolution
     const sessionId: string =
         (req.body?.sessionId as string | undefined)?.trim() || uuidv4();
+    const webhookUrl: string | null =
+        (req.body?.webhookUrl as string | undefined)?.trim() || null;
     await upsertSession(sessionId);
 
     // Deduplication
@@ -168,6 +170,7 @@ export async function handleExtract(
         extractionId,
         sessionId,
         status: "QUEUED",
+        webhookUrl,
     });
 
     enqueue(jobId, {
@@ -177,6 +180,7 @@ export async function handleExtract(
         sessionId,
         fileHash,
         extractionId,
+        webhookUrl,
     });
 
     const queueLen = getQueueLength();
@@ -188,6 +192,7 @@ export async function handleExtract(
         status: "QUEUED",
         pollUrl: `/api/jobs/${jobId}`,
         estimatedWaitMs,
+        webhookUrl,
     };
 
     logger.info(
