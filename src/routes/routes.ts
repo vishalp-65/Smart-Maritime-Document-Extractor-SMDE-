@@ -36,8 +36,9 @@ router.post(
 router.get("/api/jobs/:jobId", validate(jobParamsSchema), getJob);
 
 router.get("/api/sessions/:sessionId", validate(sessionParamsSchema), getSession);
-router.get(
+router.post(
     "/api/sessions/:sessionId/validate",
+    rateLimiter,
     validate(sessionParamsSchema),
     validateSession,
 );

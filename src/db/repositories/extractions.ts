@@ -22,6 +22,7 @@ export interface CreateExtractionInput {
     filename: string;
     mimeType: SupportedMimeType;
     status: ExtractionStatus;
+    fileData?: Buffer | null;
 }
 
 export async function insertExtraction(
@@ -35,6 +36,7 @@ export async function insertExtraction(
         filename: data.filename,
         mimeType: data.mimeType,
         status: data.status,
+        fileData: data.fileData,
     });
     return repo().save(entity);
 }
@@ -156,6 +158,19 @@ export async function findExtractionById(
     id: string,
 ): Promise<Extraction | null> {
     return repo().findOneBy({ id });
+}
+
+export async function findExtractionWithData(
+    id: string,
+): Promise<Extraction | null> {
+    return repo().findOne({
+        where: { id },
+        select: ["id", "fileData", "mimeType", "filename", "sessionId", "fileHash"],
+    });
+}
+
+export async function clearFileData(id: string): Promise<void> {
+    await repo().update(id, { fileData: null });
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
