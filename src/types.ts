@@ -6,6 +6,7 @@ export type ErrorCode =
     | "FILE_TOO_LARGE"
     | "SESSION_NOT_FOUND"
     | "JOB_NOT_FOUND"
+    | "JOB_NOT_RETRYABLE"
     | "LLM_JSON_PARSE_FAIL"
     | "RATE_LIMITED"
     | "VALIDATION_ERROR"
@@ -325,6 +326,7 @@ export interface JobPayload {
     sessionId: string;
     fileHash: string;
     extractionId: string;
+    webhookUrl?: string | null;
 }
 
 // ─── LLM Service Results ──────────────────────────────────────────────────────

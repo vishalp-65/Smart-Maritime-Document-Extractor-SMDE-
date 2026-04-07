@@ -12,6 +12,7 @@ export const uuidSchema = z.string().uuid();
 export const extractSchema = z.object({
     body: z.object({
         sessionId: z.string().uuid().optional(),
+        webhookUrl: z.string().url().optional(),
     }),
     query: z.object({
         mode: z.enum(["sync", "async"]).optional().default("async"),
@@ -28,6 +29,15 @@ export const jobParamsSchema = z.object({
 });
 
 /**
+ * POST /api/jobs/:jobId/retry validation
+ */
+export const jobRetrySchema = z.object({
+    params: z.object({
+        jobId: z.string().uuid(),
+    }),
+});
+
+/**
  * Session-based endpoints validation (GET session, POST validate, GET report)
  */
 export const sessionParamsSchema = z.object({
@@ -38,4 +48,5 @@ export const sessionParamsSchema = z.object({
 
 export type ExtractInput = z.infer<typeof extractSchema>;
 export type JobParamsInput = z.infer<typeof jobParamsSchema>;
+export type JobRetryInput = z.infer<typeof jobRetrySchema>;
 export type SessionParamsInput = z.infer<typeof sessionParamsSchema>;

@@ -88,6 +88,7 @@ export async function handleExtract(
             filename: file.originalname,
             mimeType,
             status: "PROCESSING",
+            fileData: file.buffer,
         });
 
         const startTime = Date.now();
@@ -159,6 +160,7 @@ export async function handleExtract(
         filename: file.originalname,
         mimeType,
         status: "QUEUED",
+        fileData: file.buffer,
     });
 
     await insertJob({

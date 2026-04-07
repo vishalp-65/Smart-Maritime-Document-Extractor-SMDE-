@@ -1,6 +1,6 @@
 import { LLMService } from "./llm";
 import { markJobProcessing, markJobComplete, markJobFailed } from "../db/repositories/jobs";
-import { markExtractionComplete, markExtractionFailed } from "../db/repositories/extractions";
+import { markExtractionComplete, markExtractionFailed, clearFileData } from "../db/repositories/extractions";
 import type { JobPayload, ErrorCode } from "../types";
 import { logger } from "../config/logger";
 
@@ -58,5 +58,12 @@ export async function processJob(
         const elapsed = Date.now() - startTime;
         logger.error(`[Worker] Fatal worker error for job ${jobId} after ${elapsed}ms:`, err);
         await markJobFailed(jobId, "INTERNAL_ERROR", "Unexpected worker fault", false);
+    } finally {
+        // Step 4: Cleanup binary data
+        try {
+            await clearFileData(payload.extractionId);
+        } catch (err) {
+            logger.error(`[Worker] Failed to clear file data for extraction ${payload.extractionId}:`, err);
+        }
     }
 }
